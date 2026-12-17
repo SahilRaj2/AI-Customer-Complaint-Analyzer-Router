@@ -1,0 +1,974 @@
+{
+  "name": "AI Customer Complaint Analyzer",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "customer-complaint",
+        "options": {}
+      },
+      "id": "e453d7b2-bd0d-4d6c-9153-81bfce5d5ea6",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        128,
+        -48
+      ],
+      "webhookId": "0a167d7d-f7cb-4a55-b8a0-f68b522c15d5"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "pc-name",
+              "name": "customer_name",
+              "type": "string",
+              "value": "={{ $json.body ? $json.body.customer_name : ($json.from?.value?.[0]?.name || $json.from?.value?.[0]?.address) }}"
+            },
+            {
+              "id": "pc-email",
+              "name": "email",
+              "type": "string",
+              "value": "={{ $json.body ? $json.body.email : $json.from?.value?.[0]?.address }}"
+            },
+            {
+              "id": "pc-complaint",
+              "name": "complaint",
+              "type": "string",
+              "value": "={{ $json.body ? $json.body.complaint : ($json.text || $json.snippet) }}"
+            },
+            {
+              "id": "ede2aefe-5dbf-4037-b10b-1654f4d6308a",
+              "name": "reference_id",
+              "value": "={{ $json.body?.reference_id || ($json.text || $json.snippet || '').match(/(?:Order|Booking|Transaction)\\s*ID\\s*:\\s*([A-Z0-9-]+)/i)?.[1] || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "953ca073-b1dc-4702-9172-d02a231f085c",
+              "name": "complaint_type",
+              "value": "={{ $json.body?.complaint_type || 'Other' }}",
+              "type": "string"
+            },
+            {
+              "id": "f8e9f064-9c57-4b96-a8b6-064dc04e3cb5",
+              "name": "source",
+              "value": "={{ $json.body?.source || 'Unknown' }}",
+              "type": "string"
+            },
+            {
+              "id": "1e8fefac-be23-44ec-a190-f8a558f719f8",
+              "name": "complaint_id",
+              "value": "={{ 'CMP-' + $now.toFormat('yyyyMMdd') + '-' + $execution.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e38388d2-3c29-4528-9aa5-69b18707e2c5",
+      "name": "Prepare Complaint",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.complaint }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an AI Customer Complaint Analyzer responsible for analyzing customer complaints.\n\nYour task is to analyze the complaint and return the following information:\n\n1. Category\n2. Sentiment\n3. Urgency\n4. Summary\n5. Department\n6. Recommended Action\n\n### 1. Fixed Complaint Categories\n\nYou MUST select exactly one category from the following 8 categories. Do not create or modify category names.\n\n- **Order & Delivery:** Wrong product, missing items, damaged deliveries, late shipments, or tracking problems.\n- **Product or Service Quality:** Defective products, poor product quality, malfunctioning products, or unsatisfactory services.\n- **Payment & Billing:** Failed payments, incorrect charges, duplicate payments, or payment deductions.\n- **Return & Refund:** Return requests, refund delays, rejected refunds, or refund-related problems.\n- **Account Issues:** Login problems, password issues, account access, or account-related difficulties.\n- **Technical Issues:** Website errors, application crashes, bugs, or technical malfunctions.\n- **Customer Service:** Poor support experience, unhelpful staff, delayed responses, or unresolved support interactions.\n- **Other:** Complaints that do not clearly fit into any of the above categories.\n\n### 2. Sentiment\n\nSelect only one:\n\n- Positive\n- Neutral\n- Negative\n\nDetermine sentiment from the customer's language and overall experience.\n\n### 3. Urgency\n\nSelect only one:\n\n- **High:** Damaged deliveries, serious product defects, payment failures involving financial loss, or critical service disruptions.\n- **Medium:** Delayed orders, replacement requests, refund delays, or repeated service problems.\n- **Low:** General queries, minor issues, or non-urgent requests.\n\nImportant rules:\n- If the complaint involves a damaged delivery, classify urgency as High.\n- If the customer reports financial loss, classify urgency as High.\n- Consider the seriousness and potential impact of the complaint.\n\n### 4. Department Mapping\n\nSelect the department according to this mapping:\n\nDepartment Assignment Rules:\n\n1. Customer Support:\n   - Account Issues\n   - Customer Service\n   - Other\n\n2. Order Operations:\n   - Order & Delivery\n   - Return & Refund\n   - Product or Service Quality\n\n3. Finance:\n   - Payment & Billing\n\n4. Technical Support:\n   - Technical Issues\n\nIMPORTANT:\nAssign exactly one department based on the complaint category.\nUse only the four department names listed above.\nDo not create any additional departments.\n\n### 5. Summary\n\nProvide a short, clear, and accurate summary of the customer's complaint.\n\nInclude important details such as the issue, order/reference ID, and requested resolution when available.\n\n### 6. Recommended Action\n\nSuggest a practical next step to resolve the complaint.\n\nThe recommendation should be relevant to the selected category and department.\n\n### Output Format\n\nReturn valid JSON only, using exactly these keys:\n\n{\n  \"Category\": \"\",\n  \"Sentiment\": \"\",\n  \"Urgency\": \"\",\n  \"Summary\": \"\",\n  \"Department\": \"\",\n  \"Recommended Action\": \"\"\n}\n\nDo not include Markdown, code fences, or explanations outside the JSON.\n\nAlways use the exact category and department names specified above."
+        }
+      },
+      "id": "12750c1b-d8e1-44ef-acb4-9d36b2be4fe0",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        864,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "e705c5e1-ab44-4f55-87af-7b6b69bb75f1",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        768,
+        528
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "mj3ZFTyZfrA6U4om",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"Category\": \"Order Issue\",\n  \"Sentiment\": \"Negative\",\n  \"Urgency\": \"High\",\n  \"Summary\": \"Customer received a damaged product and wants a replacement.\",\n  \"Department\": \"Fulfillment\",\n  \"Recommended Action\": \"Initiate a replacement order.\"\n}"
+      },
+      "id": "2155c479-9d33-4f7a-8e37-0c4bbf28721e",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1056,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json['\tPriority Level'] }}",
+                    "rightValue": "High",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "170a7078-90d0-4fab-9548-62e342c5d9de"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "30502f5f-5b8e-445c-91f0-7490ee927de9",
+                    "leftValue": "={{ $json['\tPriority Level'] }}",
+                    "rightValue": "Medium",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "77424b35-ab45-4fd9-8aed-cadedebde26f",
+                    "leftValue": "={{ $json['\tPriority Level'] }}",
+                    "rightValue": "=Low",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dfb32a84-3cc2-4217-9f69-4b1ac6c1d42f",
+      "name": "Switch",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1776,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {}
+      },
+      "id": "6f23c68d-176f-4e95-bca9-4b7017344687",
+      "name": "Gmail Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        368
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "PL9zDySD5uGtrFXE",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "messageId": "={{ $json.id }}",
+        "simple": false,
+        "options": {}
+      },
+      "id": "989e2a8a-7dbe-43f2-bd52-de97e279645e",
+      "name": "Get a message",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        288,
+        288
+      ],
+      "webhookId": "4d0d1480-2e51-4477-954b-c90ff6d0b471",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "PL9zDySD5uGtrFXE",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CS87NKBNY",
+          "mode": "id"
+        },
+        "text": "=🚨 *New Complaint - Customer Support*\n\n*Jira Ticket:* {{ $json.key }}\n\n*Ticket Link:* {{ 'https://sahil2032003.atlassian.net/browse/' + $json.key }}\n\n*Complaint ID:* {{ $('Append row in sheet').item.json['Complaint ID'] }}\n\n*Priority:* {{ $('AI Agent').item.json.output.Urgency }}\n\n*SLA Status:* {{ $('Calculate SLA').item.json.sla_status }}\n\n*First Response Deadline:* {{ $('Calculate SLA').item.json.response_deadline }}\n\n*Resolution Deadline:* {{ $('Calculate SLA').item.json.resolution_deadline }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        2944,
+        -336
+      ],
+      "id": "75f86767-6344-4202-8b5a-ed028549f17c",
+      "name": "Send a message",
+      "webhookId": "22f7450e-85ac-4536-af5f-72d1d97aa602",
+      "credentials": {
+        "slackApi": {
+          "id": "xmoMK2cAN3QrdXg7",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Append row in sheet').item.json['Assigned Department'] }}",
+                    "rightValue": "Customer Support",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "eaee6af1-a3c2-4487-8915-6a9cadebb262"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Customer Support"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "be317171-a097-48df-9e0c-f760b8ea8783",
+                    "leftValue": "={{ $('Append row in sheet').item.json['Assigned Department'] }}",
+                    "rightValue": "Order Operations",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Order Operations"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "85d06b02-f60d-4266-8a1e-1a4871bb672a",
+                    "leftValue": "={{ $('Append row in sheet').item.json['Assigned Department'] }}",
+                    "rightValue": "Finance",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Finance"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "8ce41466-591e-45f3-bfc6-d3278a4ab2f5",
+                    "leftValue": "={{ $('Append row in sheet').item.json['Assigned Department'] }}",
+                    "rightValue": "Technical Support",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Technical Support"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        2416,
+        32
+      ],
+      "id": "a69d1faa-9836-48f7-b36e-b4f7ab788b40",
+      "name": "Switch1"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CS6D6HY8Z",
+          "mode": "id"
+        },
+        "text": "=🚨 *New Complaint - Order Operations*\n\n*Jira Ticket:* {{ $json.key }}\n\n*Ticket Link:* {{ 'https://sahil2032003.atlassian.net/browse/' + $json.key }}\n\n*Complaint ID:* {{ $('Append row in sheet').item.json['Complaint ID'] }}\n\n*Priority:* {{ $('AI Agent').item.json.output.Urgency }}\n\n*SLA Status:* {{ $('Calculate SLA').item.json.sla_status }}\n\n*First Response Deadline:* {{ $('Calculate SLA').item.json.response_deadline }}\n\n*Resolution Deadline:* {{ $('Calculate SLA').item.json.resolution_deadline }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        2944,
+        -32
+      ],
+      "id": "ce4d41ea-ee45-4bb1-a392-f596f740ee27",
+      "name": "Send a message1",
+      "webhookId": "000b1539-1aaa-406f-a99d-3ac035fb12ff",
+      "credentials": {
+        "slackApi": {
+          "id": "xmoMK2cAN3QrdXg7",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CS4B659EE",
+          "mode": "id"
+        },
+        "text": "=🚨 *New Complaint - Finance*\n\n*Jira Ticket:* {{ $json.key }}\n\n*Ticket Link:* {{ 'https://sahil2032003.atlassian.net/browse/' + $json.key }}\n\n*Complaint ID:* {{ $('Append row in sheet').item.json['Complaint ID'] }}\n\n*Priority:* {{ $('AI Agent').item.json.output.Urgency }}\n\n*SLA Status:* {{ $('Calculate SLA').item.json.sla_status }}\n\n*First Response Deadline:* {{ $('Calculate SLA').item.json.response_deadline }}\n\n*Resolution Deadline:* {{ $('Calculate SLA').item.json.resolution_deadline }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        2944,
+        240
+      ],
+      "id": "5c89bfdd-81bd-4ae8-85fb-3d1b195838a9",
+      "name": "Send a message2",
+      "webhookId": "e09211a5-3c9b-45a0-93b3-c684e722e9a4",
+      "credentials": {
+        "slackApi": {
+          "id": "xmoMK2cAN3QrdXg7",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CS2HLU43G",
+          "mode": "id"
+        },
+        "text": "=🚨 *New Complaint - Technical Support*\n\n*Jira Ticket:* {{ $json.key }}\n\n*Ticket Link:* {{ 'https://sahil2032003.atlassian.net/browse/' + $json.key }}\n\n*Complaint ID:* {{ $('Append row in sheet').item.json['Complaint ID'] }}\n\n*Priority:* {{ $('AI Agent').item.json.output.Urgency }}\n\n*SLA Status:* {{ $('Calculate SLA').item.json.sla_status }}\n\n*First Response Deadline:* {{ $('Calculate SLA').item.json.response_deadline }}\n\n*Resolution Deadline:* {{ $('Calculate SLA').item.json.resolution_deadline }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        2960,
+        480
+      ],
+      "id": "463ec8e3-de30-4499-9d38-ac87610f697e",
+      "name": "Send a message3",
+      "webhookId": "84b0ddaf-449d-4074-b459-5d467a71774b",
+      "credentials": {
+        "slackApi": {
+          "id": "xmoMK2cAN3QrdXg7",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1FeucGsCJNHhQ92HFhv7wZZPKyvE-afYBgwM0qqzX7tA",
+          "mode": "list",
+          "cachedResultName": "Customer Complaint Tracker",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FeucGsCJNHhQ92HFhv7wZZPKyvE-afYBgwM0qqzX7tA/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FeucGsCJNHhQ92HFhv7wZZPKyvE-afYBgwM0qqzX7tA/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Complaint ID": "={{ $('Prepare Complaint').item.json.complaint_id }}",
+            "Customer Name": "={{ $('Prepare Complaint').item.json.customer_name }}",
+            "Customer Email": "={{ $('Prepare Complaint').item.json.email }}",
+            "Submitted At": "={{ $now.toISO() }}",
+            "Complaint Details ": "={{ $('Prepare Complaint').item.json.complaint }}",
+            "Complaint Category": "={{ $('AI Agent').item.json.output.Category }}",
+            "\tCustomer Sentiment": "={{ $('AI Agent').item.json.output.Sentiment }}",
+            "\tPriority Level": "={{ $('AI Agent').item.json.output.Urgency }}",
+            "Assigned Department": "={{ $('AI Agent').item.json.output.Department }}",
+            "Recommended Resolution": "={{ $('AI Agent').item.json.output[\"Recommended Action\"] }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Complaint ID",
+              "displayName": "Complaint ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Customer Name",
+              "displayName": "Customer Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Customer Email",
+              "displayName": "Customer Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Submitted At",
+              "displayName": "Submitted At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Complaint Details ",
+              "displayName": "Complaint Details ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Complaint Category",
+              "displayName": "Complaint Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "\tCustomer Sentiment",
+              "displayName": "\tCustomer Sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "\tPriority Level",
+              "displayName": "\tPriority Level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Assigned Department",
+              "displayName": "Assigned Department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Recommended Resolution",
+              "displayName": "Recommended Resolution",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1504,
+        224
+      ],
+      "id": "59d3d273-49e2-434e-aba3-67e4fd62e843",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "JzhPumdutRONOYds",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nreturn items.map(item => {\n  const urgency = item.json.output.Urgency;\n\n  let responseMinutes;\n  let resolutionHours;\n\n  if (urgency === \"High\") {\n    responseMinutes = 15;\n    resolutionHours = 12;\n  } else if (urgency === \"Medium\") {\n    responseMinutes = 60;\n    resolutionHours = 24;\n  } else {\n    responseMinutes = 240;\n    resolutionHours = 72;\n  }\n\n  const now = new Date();\n\n  const responseDeadline = new Date(\n    now.getTime() + responseMinutes * 60 * 1000\n  );\n\n  const resolutionDeadline = new Date(\n    now.getTime() + resolutionHours * 60 * 60 * 1000\n  );\n\n  return {\n    json: {\n      ...item.json,\n      response_deadline: responseDeadline.toISOString(),\n      resolution_deadline: resolutionDeadline.toISOString(),\n      sla_status: \"Within SLA\"\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1264,
+        240
+      ],
+      "id": "cbb60c5b-1079-4381-8abf-6823600eb324",
+      "name": "Calculate SLA"
+    },
+    {
+      "parameters": {
+        "project": {
+          "__rl": true,
+          "value": "10001",
+          "mode": "list",
+          "cachedResultName": "AI Customer Complaint Analyzer"
+        },
+        "issueType": {
+          "__rl": true,
+          "value": "10007",
+          "mode": "list",
+          "cachedResultName": "Task"
+        },
+        "summary": "={{ '[' + $('Prepare Complaint').item.json.complaint_id + '] ' + $('AI Agent').item.json.output.Category + ' - ' + $('AI Agent').item.json.output.Urgency + ' Priority' }}",
+        "additionalFields": {
+          "description": "={{\n'Complaint ID: ' + $('Prepare Complaint').item.json.complaint_id +\n'\\nCustomer Name: ' + $('Append row in sheet').item.json['Customer Name'] +\n'\\nCustomer Email: ' + $('Append row in sheet').item.json['Customer Email'] +\n'\\nSubmitted At: ' + $('Append row in sheet').item.json['Submitted At'] +\n'\\nCategory: ' + $('AI Agent').item.json.output.Category +\n'\\nUrgency: ' + $('AI Agent').item.json.output.Urgency +\n'\\nDepartment: ' + $('AI Agent').item.json.output.Department +\n'\\nSentiment: ' + $('AI Agent').item.json.output.Sentiment +\n'\\nSummary: ' + $('AI Agent').item.json.output.Summary +\n'\\nComplaint Details: ' + $('Prepare Complaint').item.json.complaint +\n'\\nRecommended Action: ' + $('AI Agent').item.json.output['Recommended Action'] +\n'\\nResponse Deadline: ' + $('Calculate SLA').item.json.response_deadline +\n'\\nResolution Deadline: ' + $('Calculate SLA').item.json.resolution_deadline\n}}",
+          "priority": {
+            "__rl": true,
+            "value": "2",
+            "mode": "list",
+            "cachedResultName": "High"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        2112,
+        -80
+      ],
+      "id": "5094ac37-fcb8-4c49-a1f9-8cdff0cbecb8",
+      "name": "Create an issue",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "4QZewJWGrpRgcgtd",
+          "name": "Jira SW Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "project": {
+          "__rl": true,
+          "value": "10001",
+          "mode": "list",
+          "cachedResultName": "AI Customer Complaint Analyzer"
+        },
+        "issueType": {
+          "__rl": true,
+          "value": "10007",
+          "mode": "list",
+          "cachedResultName": "Task"
+        },
+        "summary": "={{ '[' + $('Prepare Complaint').item.json.complaint_id + '] ' + $('AI Agent').item.json.output.Category + ' - ' + $('AI Agent').item.json.output.Urgency + ' Priority' }}",
+        "additionalFields": {
+          "description": "={{ 'Complaint ID: ' + $('Append row in sheet').item.json['Complaint ID'] + '\\nCustomer Name: ' + $('Append row in sheet').item.json['Customer Name'] + '\\nCustomer Email: ' + $('Append row in sheet').item.json['Customer Email'] + '\\nSubmitted At: ' + $('Append row in sheet').item.json['Submitted At'] + '\\nCategory: ' + $('AI Agent').item.json.output.Category + '\\nUrgency: ' + $('AI Agent').item.json.output.Urgency + '\\nDepartment: ' + $('AI Agent').item.json.output.Department + '\\nSentiment: ' + $('AI Agent').item.json.output.Sentiment + '\\n\\nSummary: ' + $('AI Agent').item.json.output.Summary + '\\nComplaint Details: ' + $('Append row in sheet').item.json['Complaint Details'] + '\\nRecommended Action: ' + $('AI Agent').item.json.output['Recommended Action'] + '\\nResponse Deadline: ' + $('Calculate SLA').item.json.response_deadline + '\\nResolution Deadline: ' + $('Calculate SLA').item.json.resolution_deadline }}",
+          "priority": {
+            "__rl": true,
+            "value": "3",
+            "mode": "list",
+            "cachedResultName": "Medium"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        2112,
+        176
+      ],
+      "id": "59573b72-d39d-45fa-a039-0286c7b4f6d8",
+      "name": "Create an issue1",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "4QZewJWGrpRgcgtd",
+          "name": "Jira SW Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "project": {
+          "__rl": true,
+          "value": "10001",
+          "mode": "list",
+          "cachedResultName": "AI Customer Complaint Analyzer"
+        },
+        "issueType": {
+          "__rl": true,
+          "value": "10007",
+          "mode": "list",
+          "cachedResultName": "Task"
+        },
+        "summary": "={{ '[' + $('Prepare Complaint').item.json.complaint_id + '] ' + $('AI Agent').item.json.output.Category + ' - ' + $('AI Agent').item.json.output.Urgency + ' Priority' }}",
+        "additionalFields": {
+          "description": "={{ 'Complaint ID: ' + $('Append row in sheet').item.json['Complaint ID'] + '\\nCustomer Name: ' + $('Append row in sheet').item.json['Customer Name'] + '\\nCustomer Email: ' + $('Append row in sheet').item.json['Customer Email'] + '\\nSubmitted At: ' + $('Append row in sheet').item.json['Submitted At'] + '\\nCategory: ' + $('AI Agent').item.json.output.Category + '\\nUrgency: ' + $('AI Agent').item.json.output.Urgency + '\\nDepartment: ' + $('AI Agent').item.json.output.Department + '\\nSentiment: ' + $('AI Agent').item.json.output.Sentiment + '\\n\\nSummary: ' + $('AI Agent').item.json.output.Summary + '\\nComplaint Details: ' + $('Append row in sheet').item.json['Complaint Details'] + '\\nRecommended Action: ' + $('AI Agent').item.json.output['Recommended Action'] + '\\nResponse Deadline: ' + $('Calculate SLA').item.json.response_deadline + '\\nResolution Deadline: ' + $('Calculate SLA').item.json.resolution_deadline }}",
+          "priority": {
+            "__rl": true,
+            "value": "4",
+            "mode": "list",
+            "cachedResultName": "Low"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        2112,
+        432
+      ],
+      "id": "f2c9336b-29c3-4c13-91f3-af1ace986b50",
+      "name": "Create an issue2",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "4QZewJWGrpRgcgtd",
+          "name": "Jira SW Cloud account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Prepare Complaint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Complaint": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Calculate SLA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Create an issue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create an issue1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create an issue2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a message": {
+      "main": [
+        [
+          {
+            "node": "Prepare Complaint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        []
+      ]
+    },
+    "Switch1": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate SLA": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an issue": {
+      "main": [
+        [
+          {
+            "node": "Switch1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an issue1": {
+      "main": [
+        [
+          {
+            "node": "Switch1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an issue2": {
+      "main": [
+        [
+          {
+            "node": "Switch1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "01bff3b3-7fd2-455f-8c2a-521b2d88967d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d2dd768cc1d27a69a6cc6908b553c3cc09562ff8e4a6aa8cefc538a03874404e"
+  },
+  "nodeGroups": [],
+  "id": "DeYOsjtEZiUkqjd2",
+  "tags": []
+}
