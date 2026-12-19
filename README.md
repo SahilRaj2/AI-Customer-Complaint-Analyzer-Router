@@ -8,6 +8,8 @@ The objective is to reduce repetitive manual work in customer support operations
 
 Website Link :- https://sahil-ai-customer-complaint-analyzer-router.streamlit.app/
 
+Google Sheet Logs :- https://docs.google.com/spreadsheets/d/1FeucGsCJNHhQ92HFhv7wZZPKyvE-afYBgwM0qqzX7tA/edit?gid=0#gid=0
+
 ### Problem
 Companies receive customer complaints through multiple channels, such as emails and online forms. Customer support teams often need to manually:
 
